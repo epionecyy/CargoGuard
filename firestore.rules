@@ -1,0 +1,331 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'jmappupsrc.ctcansanay@gmail.com'
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'activeRole', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'activeRole', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.activeRole in ['admin', 'driver', 'officer']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPersonnel(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'fullName', 'employeeId', 'companyName', 'role',
+          'status', 'portraitDataUrl',
+          'webauthnCredentialId', 'webauthnType', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'fullName', 'employeeId', 'companyName', 'role',
+          'status', 'portraitDataUrl',
+          'webauthnCredentialId', 'webauthnType', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
+        && data.employeeId is string && data.employeeId.size() >= 2 && data.employeeId.size() <= 40 && data.employeeId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 100
+        && data.role in ['Driver', 'Receiver']
+        && data.status in ['Active', 'Suspended', 'Revoked']
+        && data.portraitDataUrl is string && data.portraitDataUrl.size() <= 120000
+        && data.webauthnCredentialId is string && data.webauthnCredentialId.size() <= 512
+        && data.webauthnType in ['none', 'platform-passkey', 'software-token']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShipment(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'manifestId', 'cargoDescription', 'sealNumber',
+          'originFactory', 'destinationWarehouse', 'originLat', 'originLng',
+          'destLat', 'destLng', 'currentLat', 'currentLng', 'driverId',
+          'receiverId', 'status', 'gateLockState', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'manifestId', 'cargoDescription', 'sealNumber',
+          'originFactory', 'destinationWarehouse', 'originLat', 'originLng',
+          'destLat', 'destLng', 'currentLat', 'currentLng', 'driverId',
+          'receiverId', 'status', 'gateLockState', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.manifestId is string && data.manifestId.size() >= 3 && data.manifestId.size() <= 40 && data.manifestId.matches('^[A-Z0-9\\-]+$')
+        && data.cargoDescription is string && data.cargoDescription.size() >= 3 && data.cargoDescription.size() <= 200
+        && data.sealNumber is string && data.sealNumber.size() >= 3 && data.sealNumber.size() <= 40 && data.sealNumber.matches('^[A-Z0-9\\-]+$')
+        && data.originFactory is string && data.originFactory.size() >= 2 && data.originFactory.size() <= 120
+        && data.destinationWarehouse is string && data.destinationWarehouse.size() >= 2 && data.destinationWarehouse.size() <= 120
+        && data.originLat is number && data.originLat >= -90 && data.originLat <= 90
+        && data.originLng is number && data.originLng >= -180 && data.originLng <= 180
+        && data.destLat is number && data.destLat >= -90 && data.destLat <= 90
+        && data.destLng is number && data.destLng >= -180 && data.destLng <= 180
+        && data.currentLat is number && data.currentLat >= -90 && data.currentLat <= 90
+        && data.currentLng is number && data.currentLng >= -180 && data.currentLng <= 180
+        && isValidId(data.driverId)
+        && isValidId(data.receiverId)
+        && data.status in ['Scheduled', 'In Transit', 'At Gate - Pending Verification', 'Verified & Completed', 'Security Alert']
+        && data.gateLockState in ['LOCKED', 'HANDOFF BLOCKED', 'VERIFIED RELEASED']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCheckpoint(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'shipmentId', 'eventType', 'locationLabel',
+          'lat', 'lng', 'actorName', 'notes', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'shipmentId', 'eventType', 'locationLabel',
+          'lat', 'lng', 'actorName', 'notes', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.shipmentId)
+        && data.eventType in [
+          'Manifest Created',
+          'Departed Origin',
+          'GPS Telemetry Ping',
+          'Arrived at Gate',
+          'Biometric Verification Passed',
+          'Biometric Verification Failed',
+          'Supervisor Override',
+          'Custody Transferred'
+        ]
+        && data.locationLabel is string && data.locationLabel.size() >= 2 && data.locationLabel.size() <= 120
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFraudAlert(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'shipmentId', 'manifestId', 'expectedPersonName',
+          'failureStage', 'severity', 'confidenceScore', 'discrepancyNotes',
+          'snapshotDataUrl', 'lat', 'lng', 'officerId', 'resolved',
+          'resolutionNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'shipmentId', 'manifestId', 'expectedPersonName',
+          'failureStage', 'severity', 'confidenceScore', 'discrepancyNotes',
+          'snapshotDataUrl', 'lat', 'lng', 'officerId', 'resolved',
+          'resolutionNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.shipmentId)
+        && data.manifestId is string && data.manifestId.size() >= 3 && data.manifestId.size() <= 40 && data.manifestId.matches('^[A-Z0-9\\-]+$')
+        && data.expectedPersonName is string && data.expectedPersonName.size() >= 1 && data.expectedPersonName.size() <= 100
+        && data.failureStage in ['Status Lockout', 'Facial Biometric Mismatch', 'Passkey Verification Failed', 'Manual Security Hold']
+        && data.severity in ['HIGH', 'CRITICAL']
+        && data.confidenceScore is number && data.confidenceScore >= 0 && data.confidenceScore <= 100
+        && data.discrepancyNotes is string && data.discrepancyNotes.size() <= 500
+        && data.snapshotDataUrl is string && data.snapshotDataUrl.size() <= 120000
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.officerId is string && data.officerId.size() >= 1 && data.officerId.size() <= 100
+        && data.resolved is bool
+        && data.resolutionNotes is string && data.resolutionNotes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isVerifiedUser() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && userId == request.auth.uid
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['activeRole', 'displayName', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    match /authorized_personnel/{personnelId} {
+      allow get: if isVerifiedUser() && isValidId(personnelId) && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(personnelId)
+        && isValidPersonnel(incoming())
+        && incoming().id == personnelId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(personnelId)
+        && isValidPersonnel(incoming())
+        && (isAdmin() || existing().ownerId == request.auth.uid)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'employeeId', 'companyName', 'role',
+            'status', 'webauthnCredentialId', 'webauthnType', 'portraitDataUrl',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(personnelId) && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    match /shipments/{shipmentId} {
+      allow get: if isVerifiedUser() && isValidId(shipmentId) && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(shipmentId)
+        && isValidShipment(incoming())
+        && incoming().id == shipmentId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          exists(/databases/$(database)/documents/authorized_personnel/$(incoming().driverId)) ||
+          existsAfter(/databases/$(database)/documents/authorized_personnel/$(incoming().driverId))
+        )
+        && (
+          exists(/databases/$(database)/documents/authorized_personnel/$(incoming().receiverId)) ||
+          existsAfter(/databases/$(database)/documents/authorized_personnel/$(incoming().receiverId))
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(shipmentId)
+        && isValidShipment(incoming())
+        && (isAdmin() || existing().ownerId == request.auth.uid)
+        && (isAdmin() || existing().status != 'Verified & Completed')
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().manifestId == existing().manifestId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['currentLat', 'currentLng', 'status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'gateLockState', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['currentLat', 'currentLng', 'status', 'gateLockState', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(shipmentId) && (isAdmin() || existing().ownerId == request.auth.uid);
+
+      match /checkpoints/{checkpointId} {
+        allow get: if isVerifiedUser()
+          && isValidId(shipmentId)
+          && isValidId(checkpointId)
+          && (
+            isAdmin() ||
+            get(/databases/$(database)/documents/shipments/$(shipmentId)).data.ownerId == request.auth.uid
+          );
+        allow list: if isVerifiedUser()
+          && isValidId(shipmentId)
+          && (
+            isAdmin() ||
+            resource.data.ownerId == request.auth.uid
+          );
+        allow create: if isVerifiedUser()
+          && isValidId(shipmentId)
+          && isValidId(checkpointId)
+          && isValidCheckpoint(incoming())
+          && incoming().id == checkpointId
+          && incoming().shipmentId == shipmentId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && (
+            (exists(/databases/$(database)/documents/shipments/$(shipmentId)) &&
+              (isAdmin() || get(/databases/$(database)/documents/shipments/$(shipmentId)).data.ownerId == request.auth.uid)) ||
+            (existsAfter(/databases/$(database)/documents/shipments/$(shipmentId)) &&
+              (isAdmin() || getAfter(/databases/$(database)/documents/shipments/$(shipmentId)).data.ownerId == request.auth.uid))
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    match /fraud_alerts/{alertId} {
+      allow get: if isVerifiedUser() && isValidId(alertId) && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidFraudAlert(incoming())
+        && incoming().id == alertId
+        && incoming().ownerId == request.auth.uid
+        && incoming().resolved == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          exists(/databases/$(database)/documents/shipments/$(incoming().shipmentId)) ||
+          existsAfter(/databases/$(database)/documents/shipments/$(incoming().shipmentId))
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidFraudAlert(incoming())
+        && (isAdmin() || existing().ownerId == request.auth.uid)
+        && existing().resolved == false
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().shipmentId == existing().shipmentId
+        && incoming().manifestId == existing().manifestId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'resolutionNotes', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+  }
+}

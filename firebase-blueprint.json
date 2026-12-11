@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated operator profile and active dashboard perspective.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "activeRole": { "type": "string", "enum": ["admin", "driver", "officer"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "activeRole", "createdAt", "updatedAt"]
+    },
+    "AuthorizedPersonnel": {
+      "title": "AuthorizedPersonnel",
+      "description": "Enrolled authorized driver or receiver with reference portrait and WebAuthn credential.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["Driver", "Receiver"] },
+        "status": { "type": "string", "enum": ["Active", "Suspended", "Revoked"] },
+        "portraitDataUrl": { "type": "string", "maxLength": 120000 },
+        "webauthnCredentialId": { "type": "string", "maxLength": 512 },
+        "webauthnType": { "type": "string", "enum": ["none", "platform-passkey", "software-token"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "fullName",
+        "employeeId",
+        "companyName",
+        "role",
+        "status",
+        "portraitDataUrl",
+        "webauthnCredentialId",
+        "webauthnType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Shipment": {
+      "title": "Shipment",
+      "description": "High-value haul manifest with seal tracking, assigned personnel, GPS telemetry, and gate lock state.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "manifestId": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "cargoDescription": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "sealNumber": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "originFactory": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "destinationWarehouse": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "originLat": { "type": "number" },
+        "originLng": { "type": "number" },
+        "destLat": { "type": "number" },
+        "destLng": { "type": "number" },
+        "currentLat": { "type": "number" },
+        "currentLng": { "type": "number" },
+        "driverId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiverId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Scheduled",
+            "In Transit",
+            "At Gate - Pending Verification",
+            "Verified & Completed",
+            "Security Alert"
+          ]
+        },
+        "gateLockState": {
+          "type": "string",
+          "enum": ["LOCKED", "HANDOFF BLOCKED", "VERIFIED RELEASED"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "manifestId",
+        "cargoDescription",
+        "sealNumber",
+        "originFactory",
+        "destinationWarehouse",
+        "originLat",
+        "originLng",
+        "destLat",
+        "destLng",
+        "currentLat",
+        "currentLng",
+        "driverId",
+        "receiverId",
+        "status",
+        "gateLockState",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Checkpoint": {
+      "title": "Checkpoint",
+      "description": "Immutable chain-of-custody and GPS telemetry event under a shipment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shipmentId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "Manifest Created",
+            "Departed Origin",
+            "GPS Telemetry Ping",
+            "Arrived at Gate",
+            "Biometric Verification Passed",
+            "Biometric Verification Failed",
+            "Supervisor Override",
+            "Custody Transferred"
+          ]
+        },
+        "locationLabel": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "shipmentId",
+        "eventType",
+        "locationLabel",
+        "lat",
+        "lng",
+        "actorName",
+        "notes",
+        "createdAt"
+      ]
+    },
+    "FraudAlert": {
+      "title": "FraudAlert",
+      "description": "High-severity gate verification failure or impersonation alert with snapshot and telemetry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shipmentId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "manifestId": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "expectedPersonName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "failureStage": {
+          "type": "string",
+          "enum": [
+            "Status Lockout",
+            "Facial Biometric Mismatch",
+            "Passkey Verification Failed",
+            "Manual Security Hold"
+          ]
+        },
+        "severity": { "type": "string", "enum": ["HIGH", "CRITICAL"] },
+        "confidenceScore": { "type": "number" },
+        "discrepancyNotes": { "type": "string", "maxLength": 500 },
+        "snapshotDataUrl": { "type": "string", "maxLength": 120000 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "officerId": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "resolved": { "type": "boolean" },
+        "resolutionNotes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "shipmentId",
+        "manifestId",
+        "expectedPersonName",
+        "failureStage",
+        "severity",
+        "confidenceScore",
+        "discrepancyNotes",
+        "snapshotDataUrl",
+        "lat",
+        "lng",
+        "officerId",
+        "resolved",
+        "resolutionNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile and active workspace perspective."
+    },
+    "/authorized_personnel/{personnelId}": {
+      "schema": { "$ref": "#/entities/AuthorizedPersonnel" },
+      "description": "Enrolled drivers and receivers with reference portraits and WebAuthn passkeys."
+    },
+    "/shipments/{shipmentId}": {
+      "schema": { "$ref": "#/entities/Shipment" },
+      "description": "Haul manifests, cargo seals, assigned personnel IDs, and live GPS location."
+    },
+    "/shipments/{shipmentId}/checkpoints/{checkpointId}": {
+      "schema": { "$ref": "#/entities/Checkpoint" },
+      "description": "Immutable chain-of-custody checkpoint logs for a shipment."
+    },
+    "/fraud_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/FraudAlert" },
+      "description": "High-severity gate verification failures and security alerts."
+    }
+  }
+}

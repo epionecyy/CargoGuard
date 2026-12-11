@@ -1,0 +1,6 @@
+{
+  "name": "CargoGuard Vault",
+  "description": "Enterprise logistics, chain-of-custody, and biometric anti-theft verification platform with Gemini multimodal facial verification, WebAuthn passkeys, and real-time GPS tracking.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
